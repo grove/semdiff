@@ -1,8 +1,26 @@
 # Semdiff
 
-**`git diff` for behavior.** Semdiff is a proposed tool for reviewing what changed between two revisions, who gets a different result, and whether the change matches the specification.
+**`git diff` for behavior.**
+
+Semdiff's goal is to make changes in software behavior precise, independently verifiable and understandable to humans. It aims to bridge human intent, specifications and AI-generated implementations so that people can meaningfully review and approve the consequences of a change.
 
 > **Status** — Early design. You can [run the worked example](docs/renewal.md) with standard Python. There is no CLI to install yet.
+
+## Why Semdiff?
+
+AI coding agents make it easier to produce large amounts of code. Understanding and verifying the consequences of that code becomes an increasingly important part of software development. A specification describes the intended behavior, while a source diff shows the implementation changes. Semdiff aims to connect the two by examining actual behavior across software revisions.
+
+For every change, Semdiff aims to answer five questions.
+
+- **What changed?** Which observable behaviors differ between the two versions?
+- **Under which conditions?** Which inputs, scenarios and outcomes are affected?
+- **Was it intended?** Does the actual change match the specification, and are any required changes missing?
+- **What remains unchanged?** Which existing behaviors can be established to have been preserved?
+- **How do we know?** What reproducible evidence supports each conclusion, and what remains unverified?
+
+The long-term vision is to make reviewing behavioral changes as natural a part of software development as reviewing code diffs is today. Developers and domain experts should be able to understand and approve what the software will do differently without having to inspect every line of generated code.
+
+The analysis should be systematic and its claims independently checkable. Agents can help formulate specifications and explain findings, while deterministic analysis and execution provide the evidence. Semdiff must state the scope of every guarantee and distinguish proven or exhaustively checked conclusions from sampled observations and unresolved questions.
 
 ## The discount that never arrived
 
