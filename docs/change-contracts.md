@@ -46,6 +46,10 @@ otherwise: preserve
 
 The source reference here is fictional. A real run should record a stable reference to the reviewed requirement and the exact contract content. The YAML contains no executable code. Its predicates and expected values must be translatable by the engine into symbolic constraints as well as evaluable on concrete inputs. This allows an approved change to be checked across a whole supported domain without creating one test per input.
 
+### Symbolic compilation
+
+Validate and normalize the contract into the same typed expression representation used by the source frontend. Lower the input declarations to D, each rule's conditions to a predicate, and each expected value to a typed constant. After checking rule reachability and disjointness under D, create E as a nested conditional expression that chooses the matching rule's constant or B by default. Keep the concrete interpreter separate enough to exercise the compiler against an independent oracle. Use Z3 to validate the predicates and compute classification regions; see the [symbolic algorithm](symbolic-analysis.md#first-implementation-algorithm).
+
 ### Reading the format
 
 | Part | Proposed meaning |

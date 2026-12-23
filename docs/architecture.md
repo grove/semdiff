@@ -8,6 +8,12 @@ Semdiff is a local, solver-backed computational engine with a CLI and structured
 
 The first development step is exhaustive comparison on small inputs as a reference implementation. The first differentiated release must also support [symbolic analysis](symbolic-analysis.md): characterize differences and verify summaries over domains that cannot feasibly be enumerated. An engine confined to executing example tests and asking an agent to summarize them would not justify a standalone project.
 
+## Engine choice
+
+Use a deterministic Python frontend and a small typed IR backed by Z3's Python API for the first release. Our R&D is source-to-formula correspondence, relational classification, verified characterization and review evidence. Reuse a solver; do not build one. CrossHair is an optional witness source and benchmark, while SymDiff/Boogie is an important candidate for more advanced relational analysis. See [engine implementation](engine-implementation.md) for the adoption decisions, module layout and integration boundaries.
+
+The checker must preserve the same evidence semantics across backends. A model-checking result for a stateful abstraction would have a different trust boundary from an exact translation of restricted Python.
+
 ## Proposed interface
 
 These commands sketch the interface. No executable ships yet.
@@ -16,9 +22,10 @@ These commands sketch the interface. No executable ships yet.
 semdiff compare main HEAD --scope renewal.yml
 semdiff verify main HEAD --contract renewal.yml --out review.json
 semdiff replay review.json --case missing-1
+semdiff check-evidence review.json
 ```
 
-`compare` reads the scope section alone and reports observed differences. `verify` also reads the rules and evaluates intent. `replay` repeats one recorded case against the pinned revisions and checks that the observations still match. Both comparison commands should support a human-readable summary and a versioned JSON report. The selected analysis backend, trusted semantic subset, checked domain and any limits must be explicit.
+`compare` reads the scope section alone and reports observed differences. `verify` also reads the rules and evaluates intent. `replay` repeats one recorded case against the pinned revisions and checks that the observations still match. `check-evidence` validates artifact identity and reruns recorded mathematical obligations independently of an agent, using the declared trusted frontend and solver. It must distinguish a rerun of an obligation from a separately verified proof certificate. Both comparison commands should support a human-readable summary and a versioned JSON report. The selected analysis backend, trusted semantic subset, checked domain and any limits must be explicit.
 
 Use the two specified commits directly. Resolve branch names once at the start and print the resulting IDs. If a team wants the common ancestor of a feature branch and its target, it can pass that commit explicitly. A claim about the branch alone does not cover the eventual merge result.
 

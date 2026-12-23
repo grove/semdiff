@@ -6,9 +6,15 @@
 
 The standalone engine must pass the symbolic milestone below before it is treated as an MVP with distinctive computational value.
 
+## Implementation sequence
+
+Use the [engine implementation design](engine-implementation.md) as the technical baseline. The direct Z3 backend and typed Python frontend are the primary implementation, with CrossHair as a comparison baseline rather than a proof backend. Study SymDiff/Boogie in parallel with the prototype and defer integration until the evidence justifies it.
+
+Prioritize the shortest end-to-end symbolic slice (parse two small pure functions, derive a changed region, verify the region and replay a witness). Implement the finite oracle alongside it. Do not spend the initial development cycle building extensive Git/CI infrastructure before proving the core technique works.
+
 ## 1. Establish a reliable comparison
 
-Build the input reader, two-revision runner and replay command for trusted fixtures. Start with typed Python functions over finite lists of strings, booleans and bounded integers. Compare one scalar return value. Omit network services, databases, time, randomness and mutable state.
+Build a minimal Python package, scope validator, finite oracle and two-source runner for trusted fixtures. Pin the interpreter and Z3 dependency. Add two-revision resolution and replay after the first in-memory comparison works. Start with typed Python functions over finite lists of strings, booleans and bounded integers. Compare one scalar return value. Omit network services, databases, time, randomness and mutable state.
 
 Exit criteria for the [renewal example](renewal.md) and nearby cases follow.
 
@@ -38,16 +44,26 @@ The CLI should produce a review summary and a structured report from one set of 
 
 ## 3. Deliver symbolic behavioral differencing
 
-Implement the [symbolic analysis backend](symbolic-analysis.md) for the supported typed Python subset. This is a core milestone, not a later optional extension.
+Implement the [symbolic analysis backend](symbolic-analysis.md#first-implementation-algorithm) for the supported typed Python subset. This is a core milestone, not a later optional extension. Build in this order:
+
+| Slice | Implementation | Acceptance |
+| --- | --- | --- |
+| Translator | AST validation, typed IR, symbolic paths and return expressions | Each supported construct matches CPython on exhaustive small-domain cases; unsupported syntax fails explicitly. |
+| Relational query | Shared inputs, domain, change-contract expression, Z3 adapter | SAT gives a replayable witness; UNSAT establishes conditional equivalence; UNKNOWN stays unknown. |
+| Characterization | Path intersections, equality refinements, region normalization | Exact classifications match an independent exhaustive oracle on held-out small domains. |
+| Verified rendering | Solver-checked summaries, output relations, witness provenance | Adding or omitting any relevant condition causes the incorrect summary to be rejected. |
+| Evidence | Versioned bundle, serialized SMT-LIB and independent rerun | Rerun all reported obligations from pinned inputs and detect changed artifacts. |
+
+Treat this order as a sequence of vertical slices, with tests and a runnable comparison throughout.
 
 - Compile both revisions and the contract into faithful symbolic representations, with explicit unsupported-construct diagnostics.
 - Compute the changed and unchanged regions and all verification classifications without enumerating the declared domain.
-- Use the reference backend as an oracle on small domains. Check translation and region claims against independently computed results, including held-out program pairs.
+- Use the reference backend as an oracle on small domains. Generate supported functions and values with property-based tests, compare translated results with CPython, and shrink disagreements. Validate region claims against independently computed results, including held-out program pairs. Exercise exactly-at-boundary cases, negative integers, very large integers, nested branches and equivalent rewrites.
 - Pass the [trillion-input shipping fixture](symbolic-analysis.md#acceptance-example) and additional unseen large-domain fixtures. Recover the qualifying conditions, replay witnesses, establish the empty regions, and establish agreement for a corrected candidate. Measure runtime and number of concrete executions to demonstrate that the procedure does not rely on input-space enumeration.
 - Include an equivalent refactor with a large domain, a missing change with identical base and candidate outputs, and a wrong effect on the correct region.
 - Preserve solver queries and results for independent reruns; a timeout, unsupported construct or unvalidated translation must not result in a claim of full equivalence.
 
-Release gate: the symbolic backend must establish exact behavioral regions and verify scope and effect for previously unseen supported functions beyond feasible exhaustive testing. A tool that only generates plausible differences or more tests has not reached this goal.
+Release gate: the symbolic backend must establish exact behavioral regions and verify scope and effect for previously unseen supported functions beyond feasible exhaustive testing. For the shipping fixture specifically, require automated derivation of all five classifications, including empty regions, with no exhaustive input enumeration. Explicitly instrument solver calls and concrete executions; set a proposed CI budget of under 10 seconds for that small fixture on its documented runner and under 100 concrete cases. These are initial targets, not observed performance. A tool that only generates plausible differences or more tests has not reached this goal.
 
 ## 4. Make explanations checkable
 
@@ -66,6 +82,13 @@ Compare ordinary code review, a competent coding agent with a well-designed diff
 Ask reviewers to identify the affected inputs, the intended effect, any discrepancy and the limits of the evidence. Record time to a correct decision, missed discrepancies, false alarms, misleading summaries, replay success, time spent preparing contracts and the fraction of changes the tool can actually handle. Include unsupported cases in that last measure.
 
 Treat a false claim of complete agreement as a release blocker. If Semdiff cannot show a meaningful advantage over a strong coding-agent baseline on exact characterization, independently rerunnable evidence, and time spent on repeated comparisons, reconsider the standalone product. A skill may be the better form. If contract preparation takes longer than the review it replaces, revisit the workflow before adding more backends.
+
+## Backends after the first release
+
+- Benchmark CrossHair's witness discovery on the same corpus and optionally integrate it where it adds coverage. Its lack of a witness does not imply a proof.
+- Evaluate SymDiff/Boogie and modular relational reasoning for interprocedural changes before inventing that machinery ourselves.
+- Test compatible SMT-LIB obligations with cvc5, and evaluate independently checked proof certificates for the supported subset. A second solver does not validate the source translation on its own.
+- Explore TLA+ product models for stateful differences and explicitly defined observations; see [verification like Specular](engine-implementation.md#verification-like-specular).
 
 ## Questions for later experiments
 

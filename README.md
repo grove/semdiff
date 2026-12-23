@@ -37,6 +37,8 @@ Semdiff's technical goal is to calculate the conditions under which two implemen
 
 For example, a change to a shipping fee can depend on both the merchandise subtotal and the shipping cost. With two integer-valued inputs in the range 0–1,000,000 cents, there are 1,000,002,000,001 possible pairs. A solver should be able to describe an affected region in terms of a few inequalities, without running the program for each pair. The [symbolic analysis design](docs/symbolic-analysis.md) makes this a concrete acceptance test.
 
+The proposed first engine uses Python's AST, a small typed symbolic representation and Z3. CrossHair and Microsoft SymDiff provide useful comparison points; more advanced verification backends, including TLA+ model checking for stateful systems, are later investigations. See the [engine implementation design](docs/engine-implementation.md).
+
 An agent could write a solver-backed tool itself. Semdiff earns its place by providing that reusable machinery, faithful program semantics, checked summaries and reproducible evidence across revisions. The engine must be callable and its evidence checkable without an LLM.
 
 The small enumeration example below is a starting point for validating the semantics and review workflow. It is deliberately simple enough for an agent to replicate. **The distinctive capability is deriving and verifying meaningful behavioral differences without enumerating every input.** If Semdiff cannot demonstrate that capability, a coding-agent skill would be sufficient.
@@ -86,6 +88,7 @@ The checker should work without a language model. The report should make it clea
 | [Change contracts](docs/change-contracts.md) | Turn a specification into an exact rule, including what stays the same. |
 | [Architecture](docs/architecture.md) | Trace a finding from two Git revisions through analysis to a reviewable report. |
 | [Symbolic analysis](docs/symbolic-analysis.md) | Derive and verify exact behavioral differences across large input spaces. |
+| [Engine implementation](docs/engine-implementation.md) | Technology choices, components to build, package layout and path to stateful verification. |
 | [Development plan](docs/roadmap.md) | Define the first useful release and how to evaluate it against existing tools. |
 
 The first proposed target is deterministic Python decision functions in a narrowly supported language subset, with input domains large enough to require symbolic analysis. A useful contribution at this stage is a pair of functions, the change you intended and a case a reviewer could easily miss. Synthetic examples are welcome.
