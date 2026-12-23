@@ -2,7 +2,7 @@
 
 [Semdiff](../README.md) / Worked example
 
-This is a runnable design example. It uses only the Python standard library and illustrates the result a future Semdiff implementation should reproduce. The functions, data and report are synthetic.
+This is a runnable design example. It uses only the Python standard library and illustrates the result a future Semdiff implementation should reproduce. The functions, data and report are synthetic. A coding agent could readily write this script. It serves as an independently checkable reference for the desired semantics, while [symbolic analysis](symbolic-analysis.md) defines the capability Semdiff must add beyond ordinary testing.
 
 ## Start with the decision
 
@@ -110,4 +110,4 @@ For one more check, change only the fixed function’s `return 10` to `return 8`
 
 ## What remains to build
 
-The script puts both versions side by side, restates the requirement by hand and prints one example per category. The [proposed engine](architecture.md) must load separate revisions, evaluate a reviewed rule, check summaries against the underlying cases and keep enough evidence to replay a finding.
+The script puts both versions side by side, restates the requirement by hand and prints one example per category. The [proposed engine](architecture.md) must load separate revisions, evaluate a reviewed rule, derive and verify symbolic conditions without enumerating the domain, and keep enough evidence to replay a finding. The [large-domain shipping example](symbolic-analysis.md#acceptance-example) tests that distinction.

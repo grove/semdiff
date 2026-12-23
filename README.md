@@ -22,6 +22,25 @@ The long-term vision is to make reviewing behavioral changes as natural a part o
 
 The analysis should be systematic and its claims independently checkable. Agents can help formulate specifications and explain findings, while deterministic analysis and execution provide the evidence. Semdiff must state the scope of every guarantee and distinguish proven or exhaustively checked conclusions from sampled observations and unresolved questions.
 
+## Why use Semdiff instead of a coding agent alone?
+
+**Semdiff is a computational engine that coding agents can use.** A coding agent can already read a diff, suggest affected scenarios, write tests and explain its reasoning. Calling another agent to do those things would add little value.
+
+Semdiff's technical goal is to calculate the conditions under which two implementations differ, including input spaces too large to test exhaustively. It should use symbolic execution, constraint solving and relational verification to establish what changes and what stays the same. Concrete execution should validate counterexamples against the actual revisions.
+
+| Coding agent | Semdiff engine |
+| --- | --- |
+| Proposes a description of the change | Checks whether the description is exact within a declared scope |
+| Selects examples to test | Searches a symbolic representation of the input space |
+| Suggests that a refactor preserves behavior | Attempts to establish equivalence across the entire supported domain |
+| Interprets a specification | Checks actual and intended differences with independently reviewable evidence |
+
+For example, a change to a shipping fee can depend on both the merchandise subtotal and the shipping cost. With two integer-valued inputs in the range 0–1,000,000 cents, there are 1,000,002,000,001 possible pairs. A solver should be able to describe an affected region in terms of a few inequalities, without running the program for each pair. The [symbolic analysis design](docs/symbolic-analysis.md) makes this a concrete acceptance test.
+
+An agent could write a solver-backed tool itself. Semdiff earns its place by providing that reusable machinery, faithful program semantics, checked summaries and reproducible evidence across revisions. The engine must be callable and its evidence checkable without an LLM.
+
+The small enumeration example below is a starting point for validating the semantics and review workflow. It is deliberately simple enough for an agent to replicate. **The distinctive capability is deriving and verifying meaningful behavioral differences without enumerating every input.** If Semdiff cannot demonstrate that capability, a coding-agent skill would be sufficient.
+
 ## The discount that never arrived
 
 A team asks a coding agent to change one rule.
@@ -54,7 +73,7 @@ A refactor has a simple contract. Every observed result in scope should stay the
 When an agent writes both the code and its tests, the same misunderstanding can appear in both. Semdiff starts with an independent record of the intended change.
 
 1. **Agree on the rule.** An agent drafts a [change contract](docs/change-contracts.md) from the spec. A product owner can settle what “after two years” means by reviewing examples at 23, 24 and 25 months.
-2. **Check the implementation.** The checker runs both versions on the same inputs. It checks each outcome against the agreed rule and verifies that the summary describes the cases accurately.
+2. **Check the implementation.** The engine analyzes both revisions over a declared input space, checks their behavior against the agreed rule and replays concrete differences. It verifies the conditions behind its summary.
 3. **Review the evidence.** A developer or agent can replay a failure, fix the code and run the same contract again. A change to the contract itself calls for a separate review.
 
 The checker should work without a language model. The report should make it clear which examples were reproduced, which conclusions hold across the entire declared input range, and which questions remain open.
@@ -65,10 +84,11 @@ The checker should work without a language model. The report should make it clea
 | --- | --- |
 | [Worked example](docs/renewal.md) | Run the comparison, inspect both mistakes and check the fix. |
 | [Change contracts](docs/change-contracts.md) | Turn a specification into an exact rule, including what stays the same. |
-| [Architecture](docs/architecture.md) | Trace a finding from two Git revisions through execution to a reviewable report. |
+| [Architecture](docs/architecture.md) | Trace a finding from two Git revisions through analysis to a reviewable report. |
+| [Symbolic analysis](docs/symbolic-analysis.md) | Derive and verify exact behavioral differences across large input spaces. |
 | [Development plan](docs/roadmap.md) | Define the first useful release and how to evaluate it against existing tools. |
 
-The first proposed target is small, deterministic Python functions that make business decisions. A useful contribution at this stage is a pair of functions, the change you intended and a case a reviewer could easily miss. Synthetic examples are welcome.
+The first proposed target is deterministic Python decision functions in a narrowly supported language subset, with input domains large enough to require symbolic analysis. A useful contribution at this stage is a pair of functions, the change you intended and a case a reviewer could easily miss. Synthetic examples are welcome.
 
 ## License
 

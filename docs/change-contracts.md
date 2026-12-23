@@ -44,7 +44,7 @@ rules:
 otherwise: preserve
 ```
 
-The source reference here is fictional. A real run should record a stable reference to the reviewed requirement and the exact contract content. The YAML contains no executable code.
+The source reference here is fictional. A real run should record a stable reference to the reviewed requirement and the exact contract content. The YAML contains no executable code. Its predicates and expected values must be translatable by the engine into symbolic constraints as well as evaluable on concrete inputs. This allows an approved change to be checked across a whole supported domain without creating one test per input.
 
 ### Reading the format
 
@@ -58,13 +58,13 @@ The source reference here is fictional. A real run should record a stable refere
 | `otherwise: preserve` | For every unmatched input, use the result from the base revision. |
 | `rules: []` | With `otherwise: preserve`, check a behavior-preserving refactor. |
 
-Reject duplicate keys, unknown fields, mismatched types, invalid ranges, duplicate rule IDs and missing inputs. Reject an empty domain, a rule that matches no inputs, or overlapping rules. Show a concrete overlap when possible. Rule order must never decide the result. A domain that exceeds the execution budget needs an explicit scope decision or an incomplete report.
+Reject duplicate keys, unknown fields, mismatched types, invalid ranges, duplicate rule IDs and missing inputs. Reject an empty domain, a rule that matches no inputs, or overlapping rules. Show a concrete overlap when possible. Rule order must never decide the result. For large domains, validate rule reachability and non-overlap using solver queries. An inconclusive solver result leaves contract validation unresolved. A domain that exceeds the analysis budget needs an explicit scope decision or an incomplete report.
 
 These limits keep the first evaluator small enough to audit. A formula for a percentage of a price, currency conversion, date arithmetic and combinations of dependent inputs all require further design. A reviewer must be able to see what was left out.
 
 ## How to classify one input
 
-Let `B` be the base result, `H` the candidate result, and `E` the result required by the contract. Evaluate the contract on **every** input, including inputs for which `B = H`.
+Let `B` be the base result, `H` the candidate result, and `E` the result required by the contract. The contract applies to **every** input in scope, including inputs for which `B = H`. An enumeration backend checks inputs individually. The symbolic backend constructs a predicate for each classification and checks the resulting regions mathematically.
 
 | Condition | Classification | Meaning |
 | --- | --- | --- |
@@ -81,11 +81,11 @@ In comparison mode there is no `E`. Record only `changed`, `unchanged` or `unres
 ## What a verdict covers
 
 - **Mismatch** requires at least one reproducible missing, unexpected or incorrect result. Keep that finding even if other cases remain unresolved.
-- **Match within scope** requires a valid contract, complete coverage of the declared domain and zero mismatches. The initial design uses exhaustive enumeration.
+- **Match within scope** requires a valid contract, complete coverage of the declared domain and zero mismatches. This may be established by finite exhaustive checking or by a solver-backed proof of an empty mismatch region over the entire declared domain, using a justified translation of the relevant source semantics.
 - **Inconclusive** means no confirmed mismatch was found and some required evidence is missing. Include the reason and remaining scope.
 - **Invalid request** means the contract, revision or target cannot be interpreted. There is no behavioral verdict.
 
-Always report coverage separately. A mismatch can have complete or partial coverage. A run with no contract can report a difference or equality within scope, but it has no verdict about intent.
+Always report coverage separately, including whether it was established symbolically or by exhaustive execution. A satisfiable predicate identifies a non-empty region in the model. Replay witnesses and distinguish checked region characterizations from concrete observations. See [symbolic analysis](symbolic-analysis.md). A mismatch can have complete or partial coverage. A run with no contract can report a difference or equality within scope, but it has no verdict about intent.
 
 ## How a contract ages
 

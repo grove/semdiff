@@ -4,7 +4,9 @@
 
 For a named decision in two Git revisions, which inputs produce a different result? If the team supplied a [change contract](change-contracts.md), does the proposed revision deliver exactly the requested outcomes?
 
-The first implementation should be local and deterministic. A coding agent can help prepare the inputs and use the findings. A reviewer should be able to reproduce them without access to that agent or its conversation.
+Semdiff is a local, solver-backed computational engine with a CLI and structured report that existing coding agents can operate. Its core must not delegate claims of equivalence or exact affected conditions to a language model. The agent can prepare the scope and contract, interpret findings and suggest fixes. The engine must independently analyze and check those findings.
+
+The first development step is exhaustive comparison on small inputs as a reference implementation. The first differentiated release must also support [symbolic analysis](symbolic-analysis.md): characterize differences and verify summaries over domains that cannot feasibly be enumerated. An engine confined to executing example tests and asking an agent to summarize them would not justify a standalone project.
 
 ## Proposed interface
 
@@ -16,24 +18,24 @@ semdiff verify main HEAD --contract renewal.yml --out review.json
 semdiff replay review.json --case missing-1
 ```
 
-`compare` reads the scope section alone and reports observed differences. `verify` also reads the rules and evaluates intent. `replay` repeats one recorded case against the pinned revisions and checks that the observations still match. Both comparison commands should support a human-readable summary and a versioned JSON report.
+`compare` reads the scope section alone and reports observed differences. `verify` also reads the rules and evaluates intent. `replay` repeats one recorded case against the pinned revisions and checks that the observations still match. Both comparison commands should support a human-readable summary and a versioned JSON report. The selected analysis backend, trusted semantic subset, checked domain and any limits must be explicit.
 
 Use the two specified commits directly. Resolve branch names once at the start and print the resulting IDs. If a team wants the common ancestor of a feature branch and its target, it can pass that commit explicitly. A claim about the branch alone does not cover the eventual merge result.
 
 ## Components and responsibilities
 
 ```text
-                  Declared inputs
-                   /            \
-            Base revision    Proposed revision
-                   \            /
-                Paired observations
-                  /              \
-          Compare results    Verify against rules
-                  \              /
-                 Classified cases
+        Scope and optional approved contract
                         |
-               Checked explanations
+          Base revision + Proposed revision
+                        |
+            Validated program translation
+                        |
+          Symbolic comparison / rule checking
+                 /                  \
+       Solver-checked regions    Concrete replay
+                 \                  /
+                 Checked evidence
                         |
                Text and JSON reports
 ```
@@ -42,23 +44,25 @@ Use the two specified commits directly. Resolve branch names once at the start a
 
 The planner resolves the targets, validates the input domain, computes its size and displays the observation boundary. Pick one stable business decision such as a renewal discount. A helper that changes internally may leave the returned discount untouched.
 
-Initially support a single Python module with top-level, deterministic functions. Accept a small subset covering the worked example, including annotated scalar arguments, literals, comparisons, Boolean operations, conditionals and scalar returns. Reject unsupported constructs explicitly. Module initialization, imports, ambient state, I/O, decorators and changed argument layouts are outside the first scope.
+Initially support a single Python module with top-level, deterministic functions. Accept a small subset covering the worked examples, including annotated scalar arguments, literals, exact integer addition and subtraction, comparisons, Boolean operations, conditionals and scalar returns. Strings initially represent finite enumerated choices with equality tests. Reject unsupported constructs explicitly. Module initialization, imports, ambient state, I/O, decorators and changed argument layouts are outside the first scope.
 
 If a function moves or its signature changes, report that the targets could not be aligned. Later versions could accept an explicit mapping reviewed alongside the contract. Silent guesses can make unrelated code appear equivalent.
 
 ### 2. Collect comparable observations
 
-Enumerate declared inputs in a stable order. Run the same values through each implementation in separate workers using the same pinned Python runtime. Use the actual functions for the return values. Evaluate the contract in the checker, outside both workers.
+For the reference backend, enumerate small declared domains in a stable order. For the symbolic backend, execute only selected witnesses, boundary cases and validation fixtures. Run the same concrete values through each implementation in separate workers using the same pinned Python runtime. Use the actual functions for the return values. Evaluate the contract in the checker, outside both workers.
 
-Run each case again in fresh state to detect unstable outputs. Record observations, input types and failures. An exception, timeout, inconsistent result or invalid return type leaves that case unresolved in the first version. Keep earlier findings when a budget expires and account for every skipped input.
+Run each selected concrete case again in fresh state to detect unstable outputs. Record observations, input types and failures. An exception, timeout, inconsistent result or invalid return type leaves that case unresolved in the first version. Keep earlier findings when a budget expires and account for every skipped input.
 
 Treat candidate code as untrusted. Use disposable execution environments with read-only snapshots, no network or inherited credentials, and limits on time, memory and output. A syntax filter or a Python subprocess alone cannot provide isolation. The first prototype should run only trusted fixtures until an isolation boundary is available. CI must take its checker and approval policy from a trusted source independent of the patch.
 
 ### 3. Evaluate the change
 
-For comparison, check equality of each pair. For verification, compute the expected result from the contract and the base value. Apply the [classification table](change-contracts.md#how-to-classify-one-input) even to pairs that agree. Keep separate counts for observations, findings and unresolved cases.
+For comparison, compute the relation between base and candidate outputs. For verification, compute the expected result from the contract and base value. Apply the [classification table](change-contracts.md#how-to-classify-one-input) even when the two outputs agree. The reference implementation evaluates individual inputs. The main engine constructs symbolic predicates representing entire sets of inputs for each classification.
 
-A future symbolic backend could search larger domains for counterexamples. Replay a candidate counterexample against both revisions before calling it an observed difference. A proof about a translation supports a claim about that model. Extending it to the implementation requires justification that the translation preserves the relevant semantics. A search timeout cannot establish equivalence.
+Translate supported source constructs deterministically into expressions with faithful language semantics. Use an SMT solver to check reachability, obtain witnesses, establish empty difference regions and verify candidate summaries. Do not use an agent-generated approximation as the basis for a proof. See the [symbolic analysis design](symbolic-analysis.md) for the translation boundary, proof obligations and a large-domain acceptance fixture.
+
+Replay solver witnesses against both actual revisions before calling them observed differences. A proof about an abstraction supports a claim about that abstraction. Extending it to the implementation requires justified correspondence between model and source. A solver timeout cannot establish equivalence.
 
 ### 4. Check the explanation itself
 
@@ -71,13 +75,15 @@ Expand each proposed group back into input cases. Check both directions before d
 - Every input described by the group has the stated finding and outcomes.
 - Every case the group claims to summarize is covered. Across the report, the groups form a disjoint cover of the classified inputs.
 
-Render exact claims from the checked conditions using fixed templates. Free-form agent commentary must stay separate from the checked report. If either check fails, fall back to individual examples and counts. For incomplete searches, describe observations without generalizing over unexplored inputs. Always show the domain next to an exact claim.
+For large domains, replace expansion by solver-checked equivalence between each proposed summary predicate and the corresponding symbolic region, including the reported output relation. Check for both false inclusions and omissions, disjointness and coverage of all classified regions. A candidate summary is a hypothesis until these obligations are discharged. If a simpler summary cannot be established, retain the exact symbolic expression or report the limitation.
+
+Render exact claims from the checked conditions using fixed templates. Free-form agent commentary must stay separate from the checked report. If either check fails, fall back to individual examples and counts. For incomplete searches, report only checked regions and concrete observations, and identify the unresolved region or the limit on coverage. Always show the domain next to an exact claim.
 
 In the [renewal example](renewal.md), “monthly plans in Norway from month 25 through 36” passes this check for the unexpected discount. Dropping “in Norway” fails on month 25 in Sweden. Dropping the lower bound fails on month 24 in Norway. These nearby cases also explain why each condition matters.
 
 ### 5. Publish evidence a reviewer can replay
 
-The report is the source for the CLI, a future PR comment and agent integrations. Store the format version, resolved commits, target, exact scope and rules, approval reference if supplied, runtime and checker versions, budgets, coverage, findings, unresolved reasons and replay inputs. A replay must reject changed artifacts or report that the original environment is unavailable.
+The report is the source for the CLI, a future PR comment and agent integrations. Store the format version, resolved commits, target, exact scope and rules, approval reference if supplied, runtime and checker versions, budgets, coverage, findings, unresolved reasons and replay inputs. A replay must reject changed artifacts or report that the original environment is unavailable. For symbolic results, additionally retain the translated expressions, solver inputs and results, model-to-source correspondence information, and summary-check obligations. Record solver version and settings, and provide a way to rerun them independently. Report the trusted components instead of implying that every solver result is a standalone proof certificate. The format should represent regions and output relations, with counts optional when exact counting is unavailable.
 
 This illustrative JSON fragment shows one finding and the run totals. The complete report would include the other groups and the run metadata above.
 
@@ -123,6 +129,6 @@ A changed contract or scope needs fresh review. The authoring agent must have no
 
 ## Limits on claims
 
-Finite enumeration grows with the product of the input sizes. Show that cost before running. A complete run over 148 combinations is useful precisely because the reader can inspect the boundary. If the team asks for a larger scope than the budget permits, expose the gap. Never silently shrink the domain.
+Finite enumeration grows with the product of the input sizes. Show that cost before running. Use symbolic analysis for large supported domains. Solver cost depends on the expressions and can also be prohibitive. When either analysis exceeds its budget, retain confirmed differences and explain the unresolved scope. Never silently shrink the domain. Distinguish solver-established region properties from replayed examples and finite exhaustive checks. Do not infer frequency or exact cardinality from solver satisfiability.
 
 Production data is unnecessary for the first version. A future impact report could evaluate checked conditions against a dated snapshot inside the customer’s environment. Keep observed counts, estimated impact and synthetic case counts separate. A rule affecting 12 out of 148 synthetic inputs tells us nothing about its share of revenue.
